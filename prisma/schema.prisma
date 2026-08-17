@@ -1,0 +1,142 @@
+// Prisma schema for "Mis pisos en alquiler"
+// Datasource: PostgreSQL (production). See README for local dev options.
+//
+// Category/source/status fields are plain strings (validated by Zod at the
+// API boundary, see src/lib/validation/schemas.ts and src/types/domain.ts)
+// rather than native Postgres enums, and images/features are JSON-encoded
+// strings rather than a native array/Json column. Both choices keep the
+// schema portable across Postgres/SQLite/MySQL and avoid connector-specific
+// migration headaches, at zero cost since the app never queries by those
+// array fields.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// Single-household app: one row represents "our" income & savings targets.
+model Household {
+  id                String   @id @default(cuid())
+  incomePerson1Name String   @default("Persona 1")
+  incomePerson1     Float    @default(0)
+  incomePerson2Name String   @default("Persona 2")
+  incomePerson2     Float    @default(0)
+  minSavingsDesired Float    @default(500)
+  emergencyFundGoal Float    @default(10000)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  expenses        Expense[]
+  financialConfig FinancialConfig?
+}
+
+// Configurable viability thresholds ("Configuración financiera").
+model FinancialConfig {
+  id                        String   @id @default(cuid())
+  householdId               String   @unique
+  viableMaxPercent          Float    @default(30)
+  adjustedMaxPercent        Float    @default(40)
+  minComfortableRemaining   Float    @default(600)
+  minAcceptableRemaining    Float    @default(200)
+  estimatedMonthlyUtilities Float    @default(195)
+  updatedAt                 DateTime @updatedAt
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+}
+
+// The household's own recurring monthly expenses (independent of any candidate property).
+// category is one of: VIVIENDA | TRANSPORTE | ALIMENTACION | SUSCRIPCIONES | OTROS
+model Expense {
+  id          String   @id @default(cuid())
+  householdId String
+  category    String
+  name        String
+  amount      Float    @default(0)
+  recurring   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@index([householdId])
+}
+
+// source is one of: IDEALISTA | FOTOCASA | HABITACLIA | PISOS_COM | YAENCONTRE | OTRA
+// importStatus is one of: SUCCESS | PARTIAL | FAILED | MANUAL
+model Property {
+  id             String    @id @default(cuid())
+  url            String
+  source         String    @default("OTRA")
+  title          String?
+  price          Float?
+  pricePerM2     Float?
+  address        String?
+  municipality   String?
+  province       String?
+  surface        Float?
+  bedrooms       Int?
+  bathrooms      Int?
+  floor          String?
+  hasElevator    Boolean?
+  hasTerrace     Boolean?
+  hasBalcony     Boolean?
+  hasGarage      Boolean?
+  hasStorageRoom Boolean?
+  hasPool        Boolean?
+  hasGarden      Boolean?
+  hasAC          Boolean?
+  hasHeating     Boolean?
+  furnished      Boolean?
+  petsAllowed    Boolean?
+  communityFees  Float?
+  deposit        Float?
+  listingDate    DateTime?
+  description    String?
+  images         String    @default("[]")
+  features       String    @default("[]")
+  importStatus   String    @default("MANUAL")
+  importNotes    String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  expenses     PropertyExpenses?
+  initialCosts PropertyInitialCosts?
+
+  @@index([source])
+}
+
+// Monthly running costs associated with living in this specific property.
+model PropertyExpenses {
+  id          String @id @default(cuid())
+  propertyId  String @unique
+  electricity Float  @default(0)
+  water       Float  @default(0)
+  gas         Float  @default(0)
+  heating     Float  @default(0)
+  internet    Float  @default(0)
+  community   Float  @default(0)
+  insurance   Float  @default(0)
+  other       Float  @default(0)
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+}
+
+// One-off costs to move into this specific property.
+model PropertyInitialCosts {
+  id             String @id @default(cuid())
+  propertyId     String @unique
+  firstMonth     Float  @default(0)
+  deposit        Float  @default(0)
+  agencyFees     Float  @default(0)
+  moving         Float  @default(0)
+  utilitiesSetup Float  @default(0)
+  furniture      Float  @default(0)
+  other          Float  @default(0)
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+}

@@ -1,0 +1,16 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: webalquileres-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: webalquileres
+      POSTGRES_PASSWORD: webalquileres
+      POSTGRES_DB: webalquileres
+    ports:
+      - "5432:5432"
+    volumes:
+      - webalquileres-db-data:/var/lib/postgresql/data
+
+volumes:
+  webalquileres-db-data:
