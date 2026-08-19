@@ -109,8 +109,8 @@ export async function safeFetchHtml(rawUrl: string): Promise<{ html: string; fin
         signal: controller.signal,
         headers: {
           "user-agent":
-            "Mozilla/5.0 (compatible; MisPisosBot/1.0; +https://example.invalid/bot)",
-          accept: "text/html,application/xhtml+xml",
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
+          accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
           "accept-language": "es-ES,es;q=0.9",
         },
       });
